@@ -279,7 +279,7 @@
   </section>
 
   <footer>
-    aggiornato al 6 novembre 2026 · il counter parte dall'ultima svapata (6 nov 2026, 16:03)<br>
+    aggiornato al 15 novembre 2026 · il counter parte dall'ultima svapata segnata<br>
     fatto con juno · <a href="https://ph1llyon.github.io/">torna al sito</a>
   </footer>
 
@@ -384,6 +384,27 @@
       voglia: parseInt(document.getElementById('vogliaSlider').value, 10),
       svapato: daySvapato
     };
+    // se oggi ha svapato, il counter deve ripartire: il report giornaliero
+    // aggiorna anche ultima svapata, log e striscia (come il bottone "ho svapato")
+    if (daySvapato === true) {
+      var hasToday = state.log.some(function(e){
+        return e.t === 'svapo' && localISODate(new Date(e.d)) === todayKey;
+      });
+      if (!hasToday) {
+        var now = new Date();
+        var prevKey = localISODate(new Date(state.lastVape));
+        var prevDay = new Date(prevKey + 'T12:00:00');
+        var nowDay = new Date(todayKey + 'T12:00:00');
+        var endedDays = Math.round((nowDay - prevDay) / 86400000);
+        if (endedDays >= 1) {
+          if (!Array.isArray(state.streaks)) state.streaks = [];
+          var sStart = new Date(prevDay); sStart.setDate(sStart.getDate() + 1);
+          state.streaks.push({ start: localISODate(sStart), end: todayKey, days: endedDays });
+        }
+        state.lastVape = now.toISOString();
+        state.log.unshift({t:'svapo', d: now.toISOString(), a:0});
+      }
+    }
     saveState();
     dayDirty = false;
     render();
@@ -392,7 +413,11 @@
     var now = new Date();
     var lastVape = new Date(state.lastVape);
     var ms = now - lastVape;
-    var dayNum = Math.floor(ms / 86400000) + 1;
+    // il numero del giorno si conta per giorni di calendario (come il conteggio
+    // di phill: il giorno dopo la svapata è il giorno 1), non per 24 ore esatte
+    var calToday = new Date(localISODate(now) + 'T12:00:00');
+    var calLast = new Date(localISODate(lastVape) + 'T12:00:00');
+    var dayNum = Math.max(1, Math.round((calToday - calLast) / 86400000));
     var days = Math.floor(ms / 86400000);
     var hours = Math.floor((ms % 86400000) / 3600000);
     var totalDays = Math.floor((now - START) / 86400000) + 1; // giorni dal 29 ott
