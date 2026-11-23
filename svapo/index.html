@@ -279,7 +279,7 @@
   </section>
 
   <footer>
-    aggiornato al 15 novembre 2026 · il counter parte dall'ultima svapata segnata<br>
+    aggiornato al 22 novembre 2026 · il counter parte dall'ultima svapata segnata<br>
     fatto con juno · <a href="https://ph1llyon.github.io/">torna al sito</a>
   </footer>
 
@@ -468,11 +468,14 @@
       var s = d.svapato === true ? 'svapato' : d.svapato === false ? 'non svapato' : '—';
       return '<li><span>' + fmtDate(k) + '</span><span>voglia ' + d.voglia + '/10 · ' + s + '</span></li>';
     }).join('') || '<li>ancora niente segnato</li>';
-    // la timeline: strisce e svapate, tutto in automatico
+    // la timeline: strisce e svapate, tutto in automatico.
+    // le strisce chiuse si ricalcolano dal log a ogni render: restano giuste
+    // anche se una svapata viene aggiunta dopo (l'8 e l'11 nov, aggiunti il
+    // 15/11, avevano lasciato due strisce sbagliate da 2 giorni). le strisce
+    // di 1 giorno solo non si mostrano: non sono strisce, sono rumore.
     var lvKey = localISODate(new Date(state.lastVape));
     var lvDay = new Date(lvKey + 'T12:00:00');
     var todayDay = new Date(todayKey + 'T12:00:00');
-    if (!Array.isArray(state.streaks)) state.streaks = [];
     function maxVogliaText(a, b){
       var best = null, bestKey = null;
       Object.keys(state.days || {}).forEach(function(k){
@@ -489,8 +492,32 @@
       var curStartKey = localISODate(curStart);
       rows.push({ date: todayKey, sort: 1, html: '<li><span>' + fmtDate(curStartKey) + ' – oggi</span><span>' + curDays + (curDays === 1 ? ' giorno' : ' giorni') + ' senza svapare' + maxVogliaText(curStartKey, todayKey) + '</span></li>' });
     }
-    state.streaks.forEach(function(s){
-      rows.push({ date: s.end, sort: 0, html: '<li><span>' + fmtDate(s.start) + ' – ' + fmtDate(s.end) + '</span><span>' + s.days + ' giorni senza svapare' + (s.days === state.record ? ' · record 🏆' : '') + maxVogliaText(s.start, s.end) + '</span></li>' });
+    var vapeDates = [];
+    state.log.forEach(function(e){
+      if (e.t !== 'svapo') return;
+      var k = localISODate(new Date(e.d));
+      if (vapeDates.indexOf(k) === -1) vapeDates.push(k);
+    });
+    vapeDates.sort();
+    var closedStreaks = [];
+    if (vapeDates.length) {
+      // striscia iniziale: dal 29 ott (giorno 1) alla prima svapata
+      var firstVapeDay = new Date(vapeDates[0] + 'T12:00:00');
+      var startDay = new Date('2026-10-29T12:00:00');
+      closedStreaks.push({ start: '2026-10-29', end: vapeDates[0], days: Math.round((firstVapeDay - startDay) / 86400000) + 1 });
+      for (var vi = 1; vi < vapeDates.length; vi++) {
+        var prevDay = new Date(vapeDates[vi - 1] + 'T12:00:00');
+        var curDay = new Date(vapeDates[vi] + 'T12:00:00');
+        var gap = Math.round((curDay - prevDay) / 86400000);
+        if (gap >= 2) {
+          var sStart = new Date(prevDay); sStart.setDate(sStart.getDate() + 1);
+          closedStreaks.push({ start: localISODate(sStart), end: vapeDates[vi], days: gap });
+        }
+      }
+    }
+    closedStreaks.forEach(function(s){
+      var range = s.start === s.end ? fmtDate(s.start) : fmtDate(s.start) + ' – ' + fmtDate(s.end);
+      rows.push({ date: s.end, sort: 0, html: '<li><span>' + range + '</span><span>' + s.days + (s.days === 1 ? ' giorno' : ' giorni') + ' senza svapare' + (s.days === state.record ? ' · record 🏆' : '') + maxVogliaText(s.start, s.end) + '</span></li>' });
     });
     var vapeDays = {};
     state.log.forEach(function(e){
