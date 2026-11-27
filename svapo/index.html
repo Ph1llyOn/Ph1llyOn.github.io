@@ -224,6 +224,7 @@
         <button class="vbtn sm" id="dayNo" onclick="setDaySvapato(false)">no, non ho svapato</button>
       </div>
       <button class="vbtn liq" style="width:100%" onclick="saveDay()">salva oggi</button>
+      <button class="vbtn sm" style="width:100%;margin-top:8px" onclick="markVapeYesterday()">ieri ho svapato — segna ieri</button>
       <p class="hint" id="daySaved">ancora da segnare oggi</p>
     </div>
   </section>
@@ -562,6 +563,29 @@
     }
     state.lastVape = now.toISOString();
     state.log.unshift({t:'svapo', d: now.toISOString(), a:0});
+    saveState();
+    render();
+  }
+  // "ieri ho svapato": il tasto "salva oggi" copre solo il giorno corrente,
+  // quindi se la svapata di ieri non è stata segnata in tempo serviva Juno
+  // a sistemarla a mano. Ora si può segnare da soli: ieri alle 20:00
+  // (orario indicativo, come quando lo segna Juno). Le strisce in timeline
+  // si ricalcolano dal log a ogni render, quindi basta l'entry nel log.
+  function markVapeYesterday(){
+    if (!canWrite()) { alert('Connessione a firebase in corso, riprova tra un attimo.'); return; }
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    var yKey = localISODate(y);
+    var lastKey = localISODate(new Date(state.lastVape));
+    if (lastKey >= yKey) { alert('Ieri risulta già segnato come svapato.'); return; }
+    var already = state.log.some(function(e){
+      return e.t === 'svapo' && localISODate(new Date(e.d)) === yKey;
+    });
+    if (already) { alert('Ieri risulta già segnato come svapato.'); return; }
+    if (!confirm('Segno che hai svapato ieri (' + fmtDate(yKey) + ', ore 20:00)? Il counter dei giorni riparte da oggi.')) return;
+    var at = new Date(yKey + 'T20:00:00');
+    state.lastVape = at.toISOString();
+    state.log.unshift({t:'svapo', d: at.toISOString(), a:0});
+    if (state.days && state.days[yKey]) state.days[yKey].svapato = true;
     saveState();
     render();
   }
