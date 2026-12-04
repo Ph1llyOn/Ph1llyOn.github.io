@@ -150,7 +150,7 @@
   /* bottoni segna-tutto */
   .stat .d { font-size: 12px; opacity: .7; margin-top: 2px; }
   .btns { display: grid; gap: 12px; }
-  @media (min-width: 640px) { .btns { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 640px) { .btns { grid-template-columns: repeat(4, 1fr); } }
   .vbtn {
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     font: inherit; color: #fff; cursor: pointer;
@@ -202,11 +202,12 @@
 
   <section>
     <h2><span class="dot">●</span> segna tutto qui</h2>
-    <p class="hint">tre bottoni: ogni volta che svapi o compri, premi qui e i conti si aggiornano da soli. i dati sono salvati su firebase e uguali su tutti i dispositivi.</p>
+    <p class="hint">quattro bottoni: ogni volta che svapi o compri, premi qui e i conti si aggiornano da soli. il liquido ha due prezzi perché a volte costa 7 € e a volte 7,50 €. i dati sono salvati su firebase e uguali su tutti i dispositivi.</p>
     <div id="authBox" class="auth"></div>
     <div class="btns">
       <button class="vbtn vape" onclick="markVape()"><span class="emo">🚬</span><span>ho svapato</span><small>ultimo: <b id="lastVapeBtn">6 nov, 16:03</b></small></button>
-      <button class="vbtn liq" onclick="markBuy('liquido')"><span class="emo">🧴</span><span>ho comprato il liquido</span><small>7,50 € · ultimo: <b id="lastLiquidLabel">6 nov</b></small></button>
+      <button class="vbtn liq" onclick="markBuy('liquido', 7)"><span class="emo">🧴</span><span>liquido · 7 €</span><small>ultimo: <b class="lastLiquidLabel">6 nov</b></small></button>
+      <button class="vbtn liq" onclick="markBuy('liquido', 7.5)"><span class="emo">🧴</span><span>liquido · 7,50 €</span><small>ultimo: <b class="lastLiquidLabel">6 nov</b></small></button>
       <button class="vbtn pod" onclick="markBuy('pod')"><span class="emo">🔋</span><span>ho comprato il pod</span><small>4 € · ultimo: <b id="lastPodLabel">6 nov</b></small></button>
     </div>
     <div class="spent">spesi finora: <b><span id="spentTotal">11,50</span> €</b> <button class="mini" onclick="exportBackup()">esporta backup</button> <button class="mini" onclick="document.getElementById('importFile').click()">importa backup</button> <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importBackup(this)"> <button class="reset" onclick="resetData()">azzera dati</button></div>
@@ -280,7 +281,7 @@
   </section>
 
   <footer>
-    aggiornato al 22 novembre 2026 · il counter parte dall'ultima svapata segnata<br>
+    aggiornato al 4 dicembre 2026 · il counter parte dall'ultima svapata segnata<br>
     fatto con juno · <a href="https://ph1llyon.github.io/">torna al sito</a>
   </footer>
 
@@ -365,8 +366,7 @@
     var what = e.t === 'liquido' ? 'liquido' : e.t === 'pod' ? 'pod' : 'svapata';
     if (!confirm('Tolgo questa voce (' + what + ' del ' + fmtDate(e.d) + ')? I conti si aggiornano di conseguenza.')) return;
     state.log.splice(idx, 1);
-    if (e.t === 'pod') state.spent = Math.max(0, Math.round((state.spent - POD_PRICE) * 100) / 100);
-    if (e.t === 'liquido') state.spent = Math.max(0, Math.round((state.spent - LIQ_PRICE) * 100) / 100);
+    if (e.t === 'pod' || e.t === 'liquido') state.spent = Math.max(0, Math.round((state.spent - (e.a || 0)) * 100) / 100);
     recomputeLast();
     saveState();
     render();
@@ -437,7 +437,7 @@
     document.getElementById('lastVapeBtn').textContent = fmtDate(state.lastVape);
     document.getElementById('elapsed').textContent =
       'sono passati ' + days + ' giorni e ' + hours + ' ore dall\'ultima svapata';
-    document.getElementById('lastLiquidLabel').textContent = fmtDate(state.lastLiquid);
+    document.querySelectorAll('.lastLiquidLabel').forEach(function(el){ el.textContent = fmtDate(state.lastLiquid); });
     document.getElementById('lastPodLabel').textContent = fmtDate(state.lastPod);
     document.getElementById('spentTotal').textContent = fmt(state.spent);
     document.getElementById('movements').innerHTML = state.log.slice(0, 5).map(function(e, i){
@@ -589,13 +589,13 @@
     saveState();
     render();
   }
-  function markBuy(kind){
+  function markBuy(kind, price){
     if (!canWrite()) { alert('Connessione a firebase in corso, riprova tra un attimo.'); return; }
-    var price = kind === 'liquido' ? LIQ_PRICE : POD_PRICE;
+    var p = (typeof price === 'number') ? price : (kind === 'liquido' ? LIQ_PRICE : POD_PRICE);
     var today = localISODate(new Date());
-    state.spent = Math.round((state.spent + price) * 100) / 100;
+    state.spent = Math.round((state.spent + p) * 100) / 100;
     if (kind === 'liquido') state.lastLiquid = today; else state.lastPod = today;
-    state.log.unshift({t:kind, d: today, a: price});
+    state.log.unshift({t:kind, d: today, a: p});
     saveState();
     render();
   }
